@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#07131f">
+<title>جارویس</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:dark;--bg:#07131f;--panel:#0d2030;--line:#1b4257;--cyan:#53dfff;--muted:#9bb5c5}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0%,#12364a 0%,var(--bg) 58%);font-family:Tahoma,Arial,sans-serif;color:#eaf7ff;min-height:100vh}
+main{max-width:760px;margin:auto;padding:22px 16px 30px}.top{text-align:center;padding:26px 10px 18px}
+.logo{width:76px;height:76px;border:2px solid var(--cyan);border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;box-shadow:0 0 26px #36cfff55;color:var(--cyan);font-size:27px;font-weight:bold}
+h1{margin:0;font-size:28px;letter-spacing:2px;color:var(--cyan)}.sub{color:var(--muted);font-size:13px;margin-top:8px}
+.status{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);padding:8px 12px;border-radius:30px;color:var(--muted);font-size:12px;margin-top:18px}
+.dot{width:8px;height:8px;background:#f0bd55;border-radius:50%}
+.panel{background:#0b1b29dd;border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:14px;box-shadow:0 12px 35px #0003}
+#chat{height:45vh;min-height:280px;max-height:520px;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:4px}
+.msg{max-width:88%;padding:12px 14px;border-radius:15px;line-height:1.8;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bot{align-self:flex-start;background:#102d40;border:1px solid #1b5067}.user{align-self:flex-end;background:#123b50;border:1px solid #28718d}
+.controls{display:flex;gap:8px;margin-top:12px}.controls input{min-width:0;flex:1;background:#06121c;color:white;border:1px solid var(--line);border-radius:12px;padding:13px;font:inherit;outline:none}
+button{border:1px solid #2c7895;background:#0e3448;color:#dff8ff;border-radius:12px;padding:11px 14px;font:inherit;cursor:pointer}
+button.primary{background:#0d718d;border-color:var(--cyan)}button:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.hint{font-size:12px;line-height:1.8;color:var(--muted);margin:10px 2px 0}
+#setup{display:none}#setup input{width:100%;margin-top:8px;background:#06121c;color:white;border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit}
+.small{font-size:11px;color:var(--muted);line-height:1.8}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+<div class="logo">J</div><h1>J.A.R.V.I.S.</h1>
+<div class="sub">دستیار هوشمند شخصی</div>
+<div class="status"><span class="dot" id="dot"></span><span id="status">در حال آماده‌سازی</span></div>
+</header>
+<section class="panel">
+<div id="chat" aria-live="polite">
+<div class="msg bot">سلام. من رابط اولیه جارویس هستم. برای پاسخ‌های هوشمند، باید یک سرویس هوش مصنوعی به من متصل شود.</div>
+</div>
+<div class="controls">
+<input id="prompt" placeholder="پیامت را بنویس..." autocomplete="off">
+<button class="primary" id="send">ارسال</button>
+</div>
+<div class="row">
+<button id="mic">🎙 گفتار</button>
+<button id="install" hidden>نصب جارویس</button>
+<button id="settings">تنظیم اتصال</button>
+</div>
+<p class="hint">فعلاً می‌توانی رابط را نصب کنی و پیام بفرستی. برای فعال‌شدن پاسخ هوشمند، اتصال سرویس لازم است.</p>
+</section>
+<section class="panel" id="setup">
+<strong>اتصال هوش مصنوعی</strong>
+<p class="small">این نسخه برای اتصال از طریق Puter آماده شده است. با زدن دکمه ورود، صفحه رسمی Puter باز می‌شود. هیچ رمز یا کلید محرمانه‌ای را در این صفحه وارد نکن.</p>
+<button class="primary" id="connect">ورود به Puter</button>
+<p class="small" id="connectState">اتصال هنوز انجام نشده است.</p>
+</section>
+<p class="small" style="text-align:center;margin-top:18px">نسخه آزمایشی — جارویس هنوز به‌صورت مستقل به گوشی یا برنامه‌های آن دسترسی ندارد.</p>
+</main>
+<script src="https://js.puter.com/v2/"></script>
+<script>
+const $=id=>document.getElementById(id), chat=$('chat');
+let deferredPrompt=null, connected=false;
+function say(text,who='bot'){const d=document.createElement('div');d.className='msg '+who;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight}
+function status(t,ok=false){$('status').textContent=t;$('dot').style.background=ok?'#51dfa0':'#f0bd55'}
+$('settings').onclick=()=>{$('setup').style.display=$('setup').style.display==='block'?'none':'block'};
+$('connect').onclick=async()=>{
+  $('connectState').textContent='در حال بررسی اتصال...';
+  try{
+    if(!window.puter){throw new Error('کتابخانه اتصال بارگذاری نشده است. اینترنت را بررسی و صفحه را دوباره باز کن.')}
+    await puter.auth.signIn();
+    connected=true; status('اتصال برقرار شد',true);
+    $('connectState').textContent='ورود انجام شد. می‌توانی پرسش هوشمند بفرستی.';
+    say('اتصال سرویس انجام شد. حالا می‌توانی سؤال بپرسی.');
+  }catch(e){$('connectState').textContent='اتصال کامل نشد: '+(e.message||'خطای نامشخص');}
+};
+async function send(){
+ const v=$('prompt').value.trim();if(!v)return;
+ $('prompt').value='';say(v,'user');
+ if(!connected){
+   say('برای پاسخ هوشمند، ابتدا «تنظیم اتصال» و سپس «ورود به Puter» را انجام بده. اگر این سرویس در دسترست نبود، فعلاً فقط رابط برنامه فعال است.');
+   return;
+ }
+ $('send').disabled=true;status('در حال فکر کردن...');
+ try{
+   const result=await puter.ai.chat(v,{model:'gpt-4o-mini'});
+   const answer=typeof result==='string'?result:(result?.message?.content||result?.toString?.()||'پاسخی دریافت نشد.');
+   say(answer);status('آماده',true);
+ }catch(e){say('در دریافت پاسخ مشکلی پیش آمد: '+(e.message||'خطای نامشخص'));status('خطا در اتصال');}
+ $('send').disabled=false;
+}
+$('send').onclick=send;$('prompt').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+$('mic').onclick=()=>{
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){say('تشخیص گفتار در این مرورگر پشتیبانی نمی‌شود. از تایپ استفاده کن.');return}
+ const r=new SR();r.lang='fa-IR';r.interimResults=false;
+ r.onresult=e=>{$('prompt').value=e.results[0][0].transcript};
+ r.onerror=()=>say('دسترسی میکروفون داده نشد یا تشخیص گفتار ناموفق بود.');
+ r.start();
+};
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('install').hidden=false});
+$('install').onclick=async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();deferredPrompt=null;$('install').hidden=true};
+status('رابط آماده؛ اتصال هوشمند غیرفعال');
+</script>
+</body></html>
